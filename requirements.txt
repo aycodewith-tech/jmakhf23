@@ -1,0 +1,13 @@
+# JMAK HF — Python dependencies
+# Install with:  pip install -r requirements.txt
+#
+# pywebview  : the native window (uses the OS web engine, no Chromium bundle)
+# llama-cpp-python : the GGUF inference engine (CPU everywhere, GPU when available)
+# requests   : HuggingFace API + streaming downloads
+# psutil     : hardware detection for smart defaults
+
+pywebview>=5.0
+llama-cpp-python>=0.3.0
+requests>=2.31.0
+psutil>=5.9.0
+huggingface_hub>=0.23.0

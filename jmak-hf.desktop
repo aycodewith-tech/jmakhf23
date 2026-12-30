@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=JMAK HF
+GenericName=Local AI Chat
+Comment=Chat with HuggingFace GGUF models — fully offline
+Exec=sh -c 'cd "$(dirname "%k")" && ./jmak-hf.sh'
+Icon=utilities-terminal
+Terminal=false
+Categories=Utility;Office;Network;
+StartupNotify=true
