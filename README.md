@@ -40,14 +40,14 @@ downloads models straight from HuggingFace, and keeps working with no internet a
 ## Install
 
 ### 1. Get the folder
-Put the project folder anywhere (for example `~/Downloads/jmakhf`).
+Put the project folder anywhere (for example `~/Downloads/Hugginface Harness`).
 
 ### 2. Install the dependencies
 
 macOS / Linux:
 
 ```bash
-cd "jmakhf"
+cd "Hugginface Harness"
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
@@ -55,7 +55,7 @@ python3 -m venv .venv
 Windows:
 
 ```bat
-cd "jmakhf"
+cd "Hugginface Harness"
 py -3 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
