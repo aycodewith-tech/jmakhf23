@@ -136,6 +136,138 @@ class GenerationCancelled(Exception):
     pass
 
 
+# --------------------------------------------------------------- diagnostics
+def gguf_architecture(path: str) -> str:
+    """Return ``general.architecture`` from a GGUF header (reads a few KB only).
+
+    Used purely for diagnostics: it lets a failed load say *which* architecture
+    the file needs instead of the bare "failed to load model".
+    """
+    try:
+        import struct
+        with open(path, "rb") as fh:
+            if fh.read(4) != b"GGUF":
+                return ""
+            version = struct.unpack("<I", fh.read(4))[0]
+            if version == 1:
+                fh.read(8)                                  # tensors (u32) + kvs (u32)
+            else:
+                struct.unpack("<Q", fh.read(8))             # tensor count
+                kv_count = struct.unpack("<Q", fh.read(8))[0]
+            if version == 1:
+                fh.seek(4 + 4 + 4 + 4)
+                kv_count = struct.unpack("<I", fh.read(4))[0]
+
+            def read_str() -> str:
+                n = struct.unpack("<Q" if version != 1 else "<I", fh.read(8 if version != 1 else 4))[0]
+                return fh.read(n).decode("utf-8", "replace")
+
+            def skip_value(vtype: int) -> None:
+                sizes = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1,
+                         10: 8, 11: 8, 12: 8}
+                if vtype == 8:                              # string
+                    n = struct.unpack("<Q" if version != 1 else "<I",
+                                      fh.read(8 if version != 1 else 4))[0]
+                    fh.seek(n, 1)
+                elif vtype == 9:                            # array
+                    atype = struct.unpack("<I", fh.read(4))[0]
+                    n = struct.unpack("<Q" if version != 1 else "<I",
+                                      fh.read(8 if version != 1 else 4))[0]
+                    if atype == 8:
+                        for _ in range(n):
+                            skip_value(8)
+                    else:
+                        fh.seek(sizes.get(atype, 1) * n, 1)
+                else:
+                    fh.seek(sizes.get(vtype, 1), 1)
+
+            for _ in range(min(int(kv_count), 4096)):
+                key = read_str()
+                vtype = struct.unpack("<I", fh.read(4))[0]
+                if key == "general.architecture":
+                    if vtype == 8:
+                        return read_str()
+                    skip_value(vtype)
+                    return ""
+                skip_value(vtype)
+    except Exception:
+        return ""
+    return ""
+
+
+def _version_string() -> str:
+    try:
+        import llama_cpp  # type: ignore
+        return str(getattr(llama_cpp, "__version__", "unknown"))
+    except Exception:
+        return "unknown"
+
+
+class _LlamaLogCapture:
+    """Context manager that records llama.cpp's own C-level log output.
+
+    With ``verbose=False`` llama-cpp-python throws that output away, so a failed
+    load used to surface only as "Failed to load model from file".  Capturing it
+    lets us tell the user the real reason (for example an architecture the
+    installed engine does not know yet).
+    """
+
+    def __init__(self) -> None:
+        self.lines: List[str] = []
+        self._restore = None
+        self._cb = None
+
+    def __enter__(self) -> "_LlamaLogCapture":
+        try:
+            import ctypes
+            import llama_cpp.llama_cpp as C  # type: ignore
+            bucket = self.lines
+
+            @C.llama_log_callback
+            def _cb(level, text, user_data):          # noqa: ANN001
+                try:
+                    bucket.append(text.decode("utf-8", "replace").strip())
+                except Exception:
+                    pass
+
+            self._cb = _cb
+            C.llama_log_set(_cb, ctypes.c_void_p(0))
+            try:
+                from llama_cpp import _logger as _L  # type: ignore
+                self._restore = (_L.llama_log_callback, ctypes.c_void_p(0))
+            except Exception:
+                self._restore = None
+        except Exception:
+            self._cb = None
+        return self
+
+    def __exit__(self, *exc) -> None:
+        if self._restore is not None:
+            try:
+                import llama_cpp.llama_cpp as C  # type: ignore
+                C.llama_log_set(self._restore[0], self._restore[1])
+            except Exception:
+                pass
+        self._restore = None
+        self._cb = None
+
+    def unknown_architecture(self) -> str:
+        import re
+        for line in self.lines:
+            m = re.search(r"unknown model architecture:\s*'([^']+)'", line)
+            if m:
+                return m.group(1)
+        return ""
+
+    def reason(self) -> str:
+        for line in self.lines:
+            low = line.lower()
+            if "error" in low and ("architecture" in low or "loading model" in low
+                                   or "failed" in low):
+                return line
+        return self.lines[-1] if self.lines else ""
+
+
 class Engine:
     """Single active model, streaming chat."""
 
@@ -225,16 +357,31 @@ class Engine:
 
             errors: List[str] = []
             t0 = time.time()
-            for i, kw in enumerate(attempts):
-                try:
-                    self.llm = Llama(**kw)
-                    self._loaded_signature = (path, tuple(sorted(init_kwargs.items())))
-                    break
-                except Exception as exc:
-                    errors.append(f"attempt {i + 1}: {exc.__class__.__name__}: {exc}")
-                    self.llm = None
+            with _LlamaLogCapture() as cap:
+                for i, kw in enumerate(attempts):
+                    try:
+                        self.llm = Llama(**kw)
+                        self._loaded_signature = (path, tuple(sorted(init_kwargs.items())))
+                        break
+                    except Exception as exc:
+                        errors.append(f"attempt {i + 1}: {exc.__class__.__name__}: {exc}")
+                        self.llm = None
             if self.llm is None:
+                arch = cap.unknown_architecture()
+                if arch:
+                    # the file is fine – the installed engine simply cannot read it
+                    self.last_error = (
+                        f"This model needs the '{arch}' architecture, which the installed "
+                        f"inference engine (llama-cpp-python {_version_string()}) does not "
+                        f"support yet. Open Settings → Install engine to update the engine, "
+                        f"or choose a model with a supported architecture."
+                    )
+                    return {"ok": False, "error": self.last_error, "unsupported_arch": arch,
+                            "tried": attempts, "errors": errors}
                 self.last_error = "Could not load the model. " + " | ".join(errors)
+                detail = cap.reason()
+                if detail:
+                    self.last_error += f" ({detail})"
                 return {"ok": False, "error": self.last_error,
                         "tried": attempts, "errors": errors}
 

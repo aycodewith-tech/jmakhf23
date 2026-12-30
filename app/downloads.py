@@ -327,6 +327,7 @@ def start_job(repo_id: str, filename: str, models_dir: Path | str,
         "started": 0.0,
         "finished": 0.0,
         "pid": 0,
+        "notified": False,
     }
     write_job(job)
     promote_queued()
@@ -389,7 +390,7 @@ def retry(job_id: str) -> Dict[str, Any]:
     except Exception:
         pass
     job = update_job(job_id, state="queued", error="", cancelling=False,
-                     pid=0, finished=0.0) or job
+                     pid=0, finished=0.0, notified=False) or job
     promote_queued()
     return {"ok": True, "job": read_job(job_id) or job}
 
@@ -532,7 +533,11 @@ class DownloadSupervisor:
             downloaded = int(job.get("downloaded") or 0)
             snap = {"state": state, "percent": percent, "downloaded": downloaded}
             prev = self._seen.get(jid)
-            if prev == snap and state in ("downloading", "starting", "queued"):
+            # An unchanged snapshot is NEVER re-sent.  Before this check a
+            # finished / failed / cancelled job (whose snapshot never changes
+            # again) was pushed on every tick — one notification every 0.35 s,
+            # i.e. an endless stream of duplicate pop-ups for a single download.
+            if prev == snap:
                 continue
             if state == "downloading" and not initial:
                 last = self._last_push.get(jid, 0.0)
@@ -540,6 +545,18 @@ class DownloadSupervisor:
                     continue
             self._seen[jid] = snap
             self._last_push[jid] = now
+            # A final state is announced (toast) at most once per job, and that
+            # fact is stored in the job file so re-opening the app does not
+            # repeat the notification.  retry() clears it again.
+            notify = True
+            if state in FINAL_STATES:
+                if job.get("notified"):
+                    notify = False
+                else:
+                    try:
+                        update_job(jid, notified=True)
+                    except Exception:
+                        pass
             payload = {
                 "job_id": jid,
                 "repo_id": job.get("repo_id", ""),
@@ -555,6 +572,7 @@ class DownloadSupervisor:
                 "avg_mbps": float(job.get("avg_mbps") or 0.0),
                 "error": job.get("error", ""),
                 "resumable": state in ("cancelled", "interrupted", "error"),
+                "notify": notify,
             }
             try:
                 self.push("onDownload", payload)

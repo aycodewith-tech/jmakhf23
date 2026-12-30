@@ -837,6 +837,14 @@
     onDownload(info) {
       const job = state.downloadJobs[info.job_id] || {};
       const row = job.rowEl;
+      // The backend pushes every state change once and flags whether this
+      // final state still has to be announced (info.notify === false means
+      // "already told the user about this download").  Without this guard a
+      // single finished/failed download could pop up a notification per tick.
+      const announce = (msg, kind) => {
+        if (info.notify === false) return;
+        toast(msg, kind);
+      };
       if (row) {
         const bar = row.querySelector(".progress > i");
         const note = row.querySelector(".file-note");
@@ -851,7 +859,7 @@
           if (bar) bar.style.width = "100%";
           if (note) note.textContent = "Installed ✓";
           if (btn) { btn.disabled = true; delete btn.dataset.jobId; btn.title = ""; btn.textContent = "Installed"; btn.classList.remove("btn-primary"); }
-          toast(`${info.filename || "Model"} installed — ready to chat offline`, "ok");
+          announce(`${info.filename || "Model"} installed — ready to chat offline`, "ok");
           refreshModels();
           if (state.view === "store") doStoreSearch(state.store.query, true);
         } else if (info.state === "cancelled") {
@@ -861,17 +869,17 @@
         } else if (info.state === "error") {
           if (note) note.textContent = "⚠ " + (info.error || "download failed");
           if (btn) { btn.disabled = false; delete btn.dataset.jobId; btn.title = ""; btn.textContent = "Retry"; }
-          toast("Download failed: " + (info.error || ""), "err");
+          announce("Download failed: " + (info.error || ""), "err");
         }
       }
       if (info.state === "installed" || info.state === "error" || info.state === "cancelled") {
         delete state.downloadJobs[info.job_id];
         if (!row) {
           if (info.state === "installed") {
-            toast(`${info.filename || "Model"} finished downloading — ready to chat offline`, "ok");
+            announce(`${info.filename || "Model"} finished downloading — ready to chat offline`, "ok");
             refreshModels();
           } else if (info.state === "error") {
-            toast("Download failed: " + (info.error || ""), "err");
+            announce("Download failed: " + (info.error || ""), "err");
           }
         }
       }
