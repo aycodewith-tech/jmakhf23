@@ -8,6 +8,7 @@
 ![Engine](https://img.shields.io/badge/engine-llama.cpp-black)
 ![Offline](https://img.shields.io/badge/offline-100%25%20local-2ea44f)
 ![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![License](https://img.shields.io/badge/license-MIT-2ea44f)
 
 **JMAK HF is a private, offline-first AI chat desktop app for HuggingFace GGUF models.**
 It runs in its own native window, downloads models straight from HuggingFace, installs
@@ -21,10 +22,15 @@ A complete local LLM workstation in one window: search a model repository, pick 
 quantisation, download it with live speed and ETA, load it into `llama.cpp`, chat with
 streamed answers, attach your documents, and tune 29 engine parameters per model.
 
+<p align="center">
+  <img src="screenshots/chat-answer.png" alt="JMAK HF answering a question with a local Qwen2.5 model" width="900">
+</p>
+
 ---
 
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Why JMAK HF](#why-jmak-hf)
 - [Feature tour](#feature-tour)
 - [Requirements](#requirements)
@@ -40,7 +46,95 @@ streamed answers, attach your documents, and tune 29 engine parameters per model
 - [Testing](#testing)
 - [Troubleshooting](#troubleshooting)
 - [Known limitations](#known-limitations)
+- [License](#license)
 - [Credits](#credits)
+
+---
+
+## Screenshots
+
+Every image below is a grab of the real running window — not a mock-up. They live in
+[screenshots/](screenshots/) and can be regenerated with
+`python tools/make_screenshots.py`, which drives the interface and captures the window
+itself.
+
+### Chat
+
+![Chat: a streamed answer with tokens per second and timings](screenshots/chat-answer.png)
+
+A real answer from `Qwen2.5-0.5B-Instruct-GGUF` running on the machine with the network
+off. Under each reply: token count, tokens per second and the time it took. The sidebar
+keeps every conversation, auto-titled from your first message.
+
+![Chat: the welcome screen](screenshots/chat-welcome.png)
+
+An empty conversation opens on the welcome screen, with one-click cards for the things you
+are most likely to want next — browse the store, load a model, attach a document, pick a
+theme.
+
+### File attachments
+
+![Chat: a file attached to a message and answered from its contents](screenshots/chat-attachments.png)
+
+`project-phoenix.md` attached to the message and answered from its own contents. The chip
+stays on the message, so follow-up questions and **Regenerate** still see the file.
+
+![Chat: attachment chips above the composer](screenshots/chat-attachments-tray.png)
+
+Picked files wait above the composer with their type, size, extracted characters and token
+estimate. Remove one with the ✕ before sending, or just press send.
+
+### Model store
+
+![Model store: search results from HuggingFace](screenshots/model-store.png)
+
+Search the HuggingFace GGUF catalogue, sort by downloads, likes, trending or recently
+updated, or use one of the quick chips.
+
+![Model store: the file list of one repository](screenshots/store-files.png)
+
+Opening a repository lists every `.gguf` file with its size and quantisation. Files you
+already have are marked **Installed**; the rest download in one click.
+
+### Downloads
+
+![Downloads: a transfer in progress with speed and ETA](screenshots/downloads.png)
+
+Every transfer, live: state, progress, megabytes transferred, MB/s, ETA, and
+**Cancel** / **Resume** / **Remove**. Close the app and the worker keeps going.
+
+### My models
+
+![My models: everything installed on this machine](screenshots/my-models.png)
+
+Everything installed on the machine with its size, quantisation, source repository and
+state. Load, eject, favourite, import a local `.gguf`, or delete.
+
+### Model settings
+
+![Model settings: the per-model parameter drawer](screenshots/model-settings.png)
+
+Twenty-five live controls per model — sampling, repetition control, length, context and
+performance — saved per model and applied on the next message.
+
+### Settings
+
+![Settings: themes, interface, chat behaviour, models and engine](screenshots/settings.png)
+
+Themes, text size, animations, code wrapping, chat behaviour, the models folder, the
+engine installer, the HuggingFace token and a full device report.
+
+### Five themes
+
+![The same conversation in all five themes](screenshots/themes.png)
+
+Midnight, Aurora, Graphite, Sunrise and Ocean — the whole app re-skins instantly and the
+choice is remembered. Individual full-size grabs:
+[midnight](screenshots/chat-answer.png) ·
+[aurora](screenshots/theme-aurora.png) ·
+[graphite](screenshots/theme-graphite.png) ·
+[sunrise](screenshots/theme-sunrise.png) ·
+[ocean](screenshots/theme-ocean.png).
 
 ---
 
@@ -209,7 +303,7 @@ Every path in the app is resolved relative to that folder, so it can be moved.
 macOS and Linux:
 
 ```bash
-cd jmakhf
+cd "path/to/JMAKHF"
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
@@ -217,7 +311,7 @@ python3 -m venv .venv
 Windows:
 
 ```bat
-cd "jmakhf"
+cd "path\to\JMAKHF"
 py -3 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
@@ -470,6 +564,9 @@ drive the real pywebview window, not a mock.
 
 # exactly one notification per download result, never a repeating toast
 .venv/bin/python tools/notify_test.py
+
+# re-shoot every image in screenshots/ from the real window (macOS)
+.venv/bin/python tools/make_screenshots.py
 ```
 
 The test suite was written alongside the features and is the reason this README does not
@@ -523,8 +620,27 @@ new location.
   could not be executed on a Mac.
 - **Cloud models are not supported.** JMAK HF only runs local GGUF files; it will never
   fall back to an online API.
-- **No license file yet.** Add a `LICENSE` to this folder if you plan to publish the
-  project, so the terms of reuse are explicit.
+
+---
+
+## License
+
+JMAK HF is released under the [MIT License](LICENSE).
+
+- **Use it for anything** — personal, commercial, private or public.
+- **Modify it, fork it, ship it** — no permission needed.
+- **The only condition** — keep the copyright notice and the permission notice in
+  copies or substantial portions of the software.
+- **No warranty** — the software is provided as is.
+
+```
+MIT License
+
+Copyright (c) 2026 JMAK
+```
+
+The full text is in [LICENSE](LICENSE). Dependencies and the models you download keep
+their own licences; see [Credits](#credits).
 
 ---
 
