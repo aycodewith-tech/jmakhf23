@@ -303,7 +303,7 @@ Every path in the app is resolved relative to that folder, so it can be moved.
 macOS and Linux:
 
 ```bash
-cd "path/to/JMAKHF"
+cd "path/to/jmakhf"
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
@@ -311,7 +311,7 @@ python3 -m venv .venv
 Windows:
 
 ```bat
-cd "path\to\JMAKHF"
+cd "path\to\jmakhf"
 py -3 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
