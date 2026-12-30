@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-cd "/Users/aacellular/Downloads/Hugginface Harness" || exit 1
-PY="/Users/aacellular/Downloads/Hugginface Harness/.venv/bin/python"
+cd "/Users/aacellular/Downloads/JMAKHF" || exit 1
+PY="/Users/aacellular/Downloads/JMAKHF/.venv/bin/python"
 if [ ! -x "$PY" ]; then
   PY="$(command -v python3)"
 fi
-exec "$PY" "/Users/aacellular/Downloads/Hugginface Harness/run.py" >> "/Users/aacellular/Downloads/Hugginface Harness/.build/jmak-hf-app.log" 2>&1
+exec "$PY" "/Users/aacellular/Downloads/JMAKHF/run.py" >> "/Users/aacellular/Downloads/JMAKHF/.build/jmak-hf-app.log" 2>&1
